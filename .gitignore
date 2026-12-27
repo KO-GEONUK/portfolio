@@ -1,0 +1,12 @@
+# 非公開のメモ
+CLAUDE.md
+docs/work-notes.md
+# 順位表の管理用（自分の PC だけで使う）
+js/admin.js
+# 自分の PC の素材フォルダを読む確認用ページ（公開先では動かない）
+tools/animals.html
+# 自動生成
+dist/
+# UI Pack の元画像・フォント（ライセンスにオープンソースの許可が書かれていないので、元ファイルは公開しない。ゲームは data URI 版を使うので動く）
+assets/ui/
+assets/sprout/ui*.png

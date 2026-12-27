@@ -1,0 +1,30 @@
+rules_version = '2';
+// 順位表の規則。Firebase コンソール → Firestore → 規則 に貼り付けて使う。
+// ADMIN_UID は、Authentication → Users に表示される管理者の「ユーザー UID」に置きかえる。
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function okScore() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['name', 'score', 'lang', 'createdAt'])
+        && d.keys().hasAll(['name', 'score', 'lang', 'createdAt'])
+        && d.name is string && d.name.size() >= 1 && d.name.size() <= 10
+        && d.score is int && d.score >= 0 && d.score <= 100000000
+        && d.lang in ['ko', 'ja']
+        && d.createdAt is timestamp;
+    }
+    function isAdmin() { return request.auth != null && request.auth.uid == 'ADMIN_UID'; }
+
+    match /scores/{id} {
+      allow read: if true;
+      allow create: if okScore();
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+    match /scores_normal/{id} {
+      allow read: if true;
+      allow create: if okScore();
+      allow delete: if isAdmin();
+      allow update: if false;
+    }
+  }
+}

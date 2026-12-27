@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>KO GEONUK's Portfolio</title>
+  <meta name="description" content="AI(Claude Code)를 활용해 서비스를 만드는 개발자 고건욱의 포트폴리오 / AIを活用してサービスをつくる開発者 高建旭のポートフォリオ">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="KO GEONUK's Portfolio">
+  <meta property="og:description" content="고양이와 마을을 걸으며 보는 이력서 / ねこと町を歩いて見る履歴書">
+  <!-- og:image は絶対 URL でないと表示されない（公開する URL を変えたら合わせる） -->
+  <meta property="og:image" content="https://ko-geonuk.github.io/portfolio/docs/images/title.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><text y='26' font-size='26'>🐾</text></svg>">
+  <link rel="stylesheet" href="ui-assets.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="bar">
+    <span id="brand"></span>
+    <span id="progress" class="chip"></span>
+    <span id="fishc" class="chip"></span>
+    <span id="next" class="chip next"></span>
+    <span class="spacer"></span>
+    <button id="muteBtn" type="button"></button>
+    <button id="langBtn" type="button"></button>
+    <button id="secretBtn" hidden></button>
+    <button id="autoBtn" hidden></button>
+    <button id="resumeBtn"></button>
+  </header>
+
+  <main id="stage">
+    <canvas id="game"></canvas>
+
+    <div id="title">
+      <div class="box">
+        <h1></h1>
+        <p class="sub"></p>
+        <ul class="keys"></ul>
+        <p class="tagline"></p>
+        <div class="langstage"><canvas width="208" height="64" aria-label="한국어 / 日本語 → 시작하기 · 자동으로 둘러보기"></canvas><p class="lq"></p><p class="tsecret"></p></div>
+        <p class="start" role="button" tabindex="0"></p>
+        <p class="hint"></p>
+        <p class="credit">Assets - From: Sprout Lands, Sprout Lands Sorry Pack, Sprout Lands UI Pack - By: Cup Nooble<br>White cat: ikoiku — CC BY-ND 4.0 (https://ikoiku.itch.io/16-x-16-pixel-art-character-cat)</p>
+      </div>
+    </div>
+
+    <div id="joy"><div class="knob"></div></div>
+    <button id="abtn" aria-label="A">A</button>
+    <button id="dashbtn" aria-label="dash">⚡</button>
+
+    <button id="autoFab" type="button" hidden></button>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <div id="mapov" role="dialog">
+      <div class="box">
+        <div class="head"><h3></h3><button class="close" aria-label="close">✕</button></div>
+        <div class="mapwrap"><canvas></canvas><div class="pins"></div></div>
+        <p class="hint"></p>
+      </div>
+    </div>
+
+    <div id="panel" role="dialog" aria-modal="true">
+      <div class="card">
+        <h2></h2>
+        <canvas id="scene" width="160" height="34"></canvas>
+        <div class="body"></div>
+        <div class="foot"><button class="play" hidden></button><button class="close"></button></div>
+      </div>
+    </div>
+
+    <div id="mg" role="dialog" aria-modal="true">
+      <div class="mgbox">
+        <div class="mghead"><h3></h3><button class="mode" type="button"></button><button class="mute" type="button"></button><span class="sc"></span><span class="sp"></span><button class="new"></button><button class="det"></button><button class="skip"></button></div>
+        <div class="mgwrap"><canvas></canvas><div class="result"></div></div>
+        <p class="help"></p>
+      </div>
+    </div>
+
+    <div id="ending" role="dialog" aria-modal="true">
+      <div class="card">
+        <h2></h2>
+        <canvas id="endscene" width="160" height="34"></canvas>
+        <div class="body"></div>
+        <div class="foot"><button class="swap"></button><button class="main"></button><button></button></div>
+      </div>
+    </div>
+  </main>
+
+  <div id="resume"><div class="sheet"></div></div>
+
+  <script src="js/data.js"></script>
+  <script src="js/sprout-data.js"></script>
+  <script src="js/sprout.js"></script>
+</body>
+</html>
