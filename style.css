@@ -617,3 +617,77 @@ body.touch:has(#title:not(.hide)) #abtn, body.touch:has(#title:not(.hide)) #dash
 .note { position: relative; display: inline-block; font-weight: 900; font-size: 1.15em; line-height: 1; }
 .note.off { opacity: .55; }
 .note.off::after { content: ""; position: absolute; left: -3px; right: -3px; top: 48%; height: 2px; background: currentColor; transform: rotate(-45deg); }
+
+/* 地図：画面の高さに収まる幅まで（広げた折りたたみスマホの横向きなどで、上下が切れないように） */
+#mapov .box { width: min(920px, 100%, calc((100vh - 176px) * 1.5 + 44px)); }
+
+/* ───── スマホの横向き（高さが低い画面。広げた折りたたみスマホも含む）：窓は左右に分け、地図とミニゲームは上のバーを隠して画面いっぱいに ───── */
+@media (max-height: 600px) and (orientation: landscape) {
+  body:has(#mg.open, #mapov.open, #ending.open, #panel.open) #bar { display: none; }
+  body:has(#mg.open, #mapov.open, #ending.open, #panel.open) #stage { height: 100%; }
+  /* タイトル：左に紹介、右に言語・はじめる */
+  #title { padding: 6px; }
+  #title .box { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto; column-gap: 16px; overflow-x: hidden; align-items: center; width: min(820px, 100%); max-width: none; padding: 8px 14px; }
+  #title .box > * { grid-column: 1; }
+  #title h1 { font-size: 21px; margin: 0; }
+  #title .sub { font-size: 13px; margin: 0 0 4px; }
+  #title .keys { display: block; margin: 0 0 6px; padding: 4px 10px; }
+  #title .keys li { font-size: 12.5px; gap: 7px; margin: 3px 0; }
+  #title .keys .pxi { height: 20px; }
+  #title .tagline { margin: 0; padding: 5px 10px; font-size: 12px; line-height: 1.4; }
+  #title .langstage { grid-column: 2; grid-row: 1 / 5; margin: 0; }
+  #title .langstage .tsecret { min-height: 1.3em; }
+  #title .start { grid-column: 2; grid-row: 5; margin: 0; padding: 0; min-width: 0; font-size: 16px; }
+  #title .hint { display: none; }
+  #title .credit { grid-row: 5; margin: 4px 0 0; font-size: 8.5px; line-height: 1.3; }
+  /* 説明の窓・エンディング：左に見出し・絵・ボタン、右に本文 */
+  #panel, #ending { padding: 8px; }
+  #panel .card, #panel.prof .card, #ending .card { display: grid; grid-template-columns: minmax(190px, 32%) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); width: min(900px, 100%); height: 100%; }
+  #panel h2, #ending h2 { grid-area: 1 / 1; padding: 8px 14px; font-size: 16px; }
+  #panel #scene, #panel.prof #scene, #ending #endscene { grid-area: 2 / 1; height: 120px; }
+  #panel .foot, #panel.prof .foot, #ending .foot { grid-area: 3 / 1; align-self: end; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 6px 8px 10px; border-top: 0; }
+  #panel .body, #panel.prof .body, #ending .body { grid-area: 1 / 2 / 4 / 3; padding: 10px 16px; font-size: 14px; line-height: 1.6; border-left: 3px solid #2a2240; }
+  #panel .play.swap, #ending .foot button.swap { margin-right: 0; }
+  #ending #endscene { height: 84px; }
+  #ending .foot { gap: 2px; padding: 4px 6px; }
+  #ending .foot button { font-size: 12px; padding: 0 2px; border-width: 9px; border-image-width: 9px 9px 12px 9px; line-height: 1.25; }
+  /* 地図 */
+  #mapov { padding: 6px; }
+  #mapov .box { width: auto; max-width: 100%; padding: 4px 12px 6px; }
+  #mapov h3 { margin: 0; font-size: 15px; }
+  #mapov canvas { width: auto; height: calc(100vh - 82px); height: calc(100dvh - 82px); }
+  #mapov .hint { margin: 3px 0 0; font-size: 11px; }
+  #mapov .pin { font-size: 9px; padding: 1px 5px; border-width: 1.5px; }
+  /* ミニゲーム */
+  #mg { padding: 2px; }
+  #mg .mghead { padding: 2px 8px; }
+  #mg .mgwrap { margin: 0 4px 4px; }
+  #mg .help { display: none; }
+  #mg .result { justify-content: safe center; padding: 6px 0; }
+  #mg .result h4 { font-size: 18px; margin: 0 0 2px; }
+  #mg .result .btns { margin-top: 6px; }
+}
+@media (max-height: 480px) and (orientation: landscape) and (max-width: 680px), (max-height: 310px) and (orientation: landscape) {   /* 小さいスマホ・とても低い画面の横向き */
+  #title .box { padding: 6px 10px; column-gap: 10px; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  #title h1 { font-size: 17px; }
+  #title .sub { font-size: 11px; }
+  #title .sub .dual, #title .sub span { white-space: nowrap; }
+  #title .keys { padding: 3px 7px; }
+  #title .keys li { font-size: 11px; line-height: 1.25; }
+  #title .tagline, #title .langstage .tsecret, #title .langstage .tsecret[hidden] { display: none; }
+  #title .langstage .lq { font-size: 11px; }
+  #title .start { font-size: 13.5px; }
+  #title .credit { font-size: 7.5px; }
+}
+body.touch #muteBtn kbd, body.touch #mg .mute kbd { display: none; }
+@media (max-height: 310px) and (orientation: landscape) and (min-width: 681px) { #title .box { grid-template-columns: minmax(0, 1fr) 220px; } }
+@media (max-height: 620px) and (orientation: portrait) {   /* 縦が短い画面（折りたたみスマホの外側など）：言語の看板まで、スクロールなしで見えるように */
+  #title { padding: 8px; }
+  #title .box { padding: 10px 14px; }
+  #title h1 { font-size: 22px; margin: 0 0 2px; }
+  #title .sub { margin: 0 0 6px; font-size: 13.5px; }
+  #title .keys { margin: 0 auto 8px; padding: 5px 10px; }
+  #title .keys li { margin: 3px 0; font-size: 12.5px; }
+  #title .tagline { display: none; }
+  #title .start { margin-bottom: 2px; }
+}
