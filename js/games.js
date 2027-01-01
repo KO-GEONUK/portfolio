@@ -69,7 +69,7 @@
   addEventListener('pagehide', () => { if (cur && cur.persist) cur.persist(); });   // ページを離れるときも途中の判を残す
 
   // spec()：{ title, lines, buttons: [[文言, 押したとき, 主ボタンか]] } を返す関数（言語を切り替えたら、もう一度呼んで文言だけ作り直す）
-  let resSpec = null;
+  let resSpec = null, spaceOk = 0;   // spaceOk：この時刻までは、結果の小窓で Space を受けない（連打のままゲームオーバーになると、記録を残す前に「もう一度」が押されていた）
   function showResult(spec, keepFocus) {
     resSpec = spec;
     const { title, lines, buttons } = spec(), lbx = keepFocus ? resultEl.querySelector('.lbx') : null;   // 言語の切り替えのときは、順位表の欄をそのまま残す
@@ -80,7 +80,7 @@
       const b = document.createElement('button'); b.textContent = label; if (main) b.className = 'main';
       b.addEventListener('click', fn); box.appendChild(b);
     });
-    resultEl.classList.add('show');
+    resultEl.classList.add('show'); if (!keepFocus) spaceOk = performance.now() + 1000;
     const first = box.querySelector('.main') || box.querySelector('button'); if (first && !keepFocus) setTimeout(() => first.focus(), 30);
   }
   const hideResult = () => { resultEl.classList.remove('show'); resSpec = null; };
@@ -134,7 +134,7 @@
     hideResult(); hideAsk();
     fit();
     setScore(cur.score | 0, cur.best);
-    demo = !!opts.demo;
+    demo = +opts.demo || 0;
     ffing = true; if (opts.ff) for (let i = 0; i < opts.ff * 60 && cur; i++) cur.update(1 / 60, 0); ffing = false;
     Sfx.bgm('merge');
     last = performance.now();
@@ -197,13 +197,18 @@
       e.preventDefault(); return;
     }
     if (k === 'h' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey) { if (!e.repeat) toggleMode(); e.preventDefault(); return; }   // H：일반 / 도파민
-    if (resultEl.classList.contains('show')) return;              // 結果のボタンは Enter/Space で押せる
+    if (resultEl.classList.contains('show')) { if (k === ' ') spaceGuard(e, typing); return; }              // 結果のボタンは Enter/Space で押せる
     if (k.startsWith('arrow') || k === ' ') e.preventDefault();
     if (k.startsWith('arrow') || k === 'a' || k === 'd') ptr.hover = false;   // キーで動かしたら、マウスの位置より優先
     keys.add(k);
     if (cur.onKey && !e.repeat) cur.onKey(k);
   }, true);
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()), true);
+  // 結果の小窓の Space：連打が0.6秒止まるまでは効かない（Enter とクリックはいつでも効く）。名前の欄は、はじめの空白だけ入れない
+  function spaceGuard(e, typing) {
+    if (typing) { if (!e.target.value.trim()) e.preventDefault(); return; }
+    const t = performance.now(); if (t < spaceOk) { e.preventDefault(); spaceOk = Math.max(spaceOk, t + 600); }
+  }
+  addEventListener('keyup', e => { keys.delete(e.key.toLowerCase()); if (cur && e.key === ' ' && resultEl.classList.contains('show')) spaceGuard(e, /^(INPUT|TEXTAREA)$/.test(e.target.tagName)); }, true);
   addEventListener('blur', () => keys.clear());
   const ptr = { on: false, x: 0, y: 0 };
   function toBuf(e) { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * cur.BW, (e.clientY - r.top) / r.height * cur.BH]; }
@@ -442,13 +447,26 @@
     // 第51回：まとめて同じ結果 ×N の表（×1〜×5。×6〜は×5）。STONE_N：石ころの数（0 = 金の石を一列）、STONE_GOLD：金の石からの ×N、SLOT_ROUL：スペシャルのあとに足すルーレット、WIPE_F・BLOW_F：消えた・飛んだ生きものの点数の倍率
     const STONE_N = [2, 5, 5, 7, 0], STONE_GOLD = 3, SLOT_ROUL = [0, 0, 3, 3, 5], WIPE_F = [1, 1, 2, 5, 10], BLOW_F = [1, 2, 2, 5, 10], ABS_X5 = 5, ABS_GAP = 1.5, ABS_MOVE = 0.4, ABS_HOLD = 0.5;   // 변신 ×4〜：「？」のまま まん中へ吸いこまれて1つになる（ABS_GAP：吸いこみが始まる間の合計、ABS_MOVE：1つが まん中へ行く時間、ABS_HOLD：1つになってから正体が出るまで）
     // NUG_PTS：돌멩이 ×5 の金のかたまり1つの点数                     // 点数5倍タイムの倍率・金色の生きものが入った合体の倍率
-    const FEVER_T = 15, FEVER_X = 5, FEVER_MID = 7, FEVER_BIG = 10, SET_T = 9, SET_BIG = 13, DBL_N = 10, FEVER_GOLD = 0.25, MUL_CAP = 50;   // MUL_CAP：金色×5倍×フィーバーが重なったときの倍率の上限（運がよければ100万点をこえてもよい）   // 피버 타임（スロットの3つそろい・ラッシュのあと）：15秒、点数5倍（5倍タイムと重なるとかけ算で25倍）、金色が25%
+    const FEVER_T = 15, FEVER_X = 5, FEVER_MID = 7, FEVER_BIG = 10, SET_T = 9, SET_BIG = 13, SET_SP = 15, DBL_N = 10, FEVER_GOLD = 0.25, MUL_CAP = 50;   // MUL_CAP：金色×5倍×フィーバーが重なったときの倍率の上限（運がよければ100万点をこえてもよい）   // 피버 타임（スロットの3つそろい・ラッシュのあと）：15秒、点数5倍（5倍タイムと重なるとかけ算で25倍）、金色が25%
     const COMBO_GAP = 1.0, comboX = n => n >= 20 ? 3 : n >= 10 ? 2 : n >= 5 ? 1.5 : 1;   // 콤보：1秒以内に続けて合体。5콤보から1.5倍・10から2倍・20から3倍
     // ルーレットの間隔：10万点までは7000点ごと、そこからは いまの点数の7%ごと（点数がふえるほど間があく。ごほうび → 点数 → ルーレット → ごほうび… がふくらみ続けないように）
     // 동물 크기 게이지（도파민）：合体1回ごとに、合体した生きものの段（ミツバチ1・クモ2 … ニワトリ7・ウシ8）がたまり、ROUL_GAUGE でルーレット1回。
     // 点数とは関係なし。消す・はじける・行進・復活で消えた子はたまらない（ルーレット→消す→ルーレットのくり返しにならない）。ラッシュ中の合体は0.5倍（ラッシュのあとにルーレットがまとめて回る）
     const ROUL_GAUGE = PF.roulGauge || 11, ROUL_GROW = PF.roulGrow || 0;   // ROUL_GROW：ルーレット1回ごとに目標がふえる量（0 ならずっと同じ）
     const ROUL_CAP = 31, STONE3_AT = 500000, STONE4_AT = 3000000;                                // 目標の上限（ふえ続けると、後半にルーレット・연속がほとんど来なくなる）
+    // 後半の圧力（도파민）：はじめの1つを落としてから HARD_AT 秒たつと（st.pt。「다음」の箱の下に残り時間を出す）、落とすたびに数え（st.dn）、石ころが空から1つずつ降ってくる。はじめは HARD_GAP 回ごと、HARD_STEP 回落とすたびに間が1つずつ短く（HARD_MIN 回ごとまで）。
+    // うまい人は箱を減らす ごほうび だけで いつまでも続いたので（40分以上）、かならず終わりが来るように。ラッシュ中の一列は数えない。
+    // 落とした回数で始めると、フィーバーの運で 1.4〜15分 とばらばらだったので、時間で始める
+    const HARD_AT = 300, HARD_GAP = 5, HARD_STEP = 6, HARD_MIN = 1;
+    const hardGap = dn => Math.max(HARD_MIN, HARD_GAP - Math.floor(dn / HARD_STEP));
+    const hardLeft = () => { let n = 1; while (st.hd + n < hardGap(st.dn + n)) n++; return n; };   // つぎの石ころまで、あと何回落とすか
+    function hardDrop() {
+      if (!dopa) return;
+      if (!st.pt) st.pt = 0.001;                   // 時間は、はじめの1つを落としたときから
+      if (st.pt < HARD_AT) return;
+      st.dn = (st.dn || 0) + 1;
+      if ((st.hd = (st.hd || 0) + 1) >= hardGap(st.dn)) { st.hd = 0; const r = RAD[3]; st.spq.push({ d: 0.35, x: rnd(L + r, Rw - r), y: TOP + r + 1, t: 3, rock: true, gold: false }); }
+    }
     const rgGoal = () => Math.min(ROUL_CAP, ROUL_GAUGE + ROUL_GROW * (st.rolls || 0));
     // 後半のスロット：点数が上がるほど大きな生きもの（白ねこ・ニワトリ・ウシ）が出やすい。0点でもとの重み → REEL_UP_AT 点で BIG_UP 倍（その分はミツバチ・クモから減らす）
     const REEL_UP_AT = 1500000, BIG_UP = 3;
@@ -468,7 +486,8 @@
     const rushCut = f => f.rush && !(st.fever > 0);   // ラッシュだけのときの合体は点数を減らす。피버 세트（ラッシュ＋フィーバー）のときは減らさず、ふつうの倍率
     const CAT_EVERY = dopa ? 100000 : 1000, CAT_MAX = 49;   // 野原のねこが1匹ふえる点数（도파민 10万点・일반 1000点ごと（第49回：1万点から）。最大 +49 → ぜんぶで50匹）
     const CAT_SHOW = { wide: 50, tallx: 33, compact: 20, tall: 15 }[LK] || 33;   // 画面に出すねこの数の上限（小さな草むら・スマホの細い草地では少なめに）
-    const useDbl = () => { if (st.dbl > 0) st.dbl--; };   // 点数5倍：合体1回ごとに残りを1つ減らす（ラッシュ・セット中の合体も数える）
+    const DBL_T = 3;   // 点数5倍の残りが減るのは、カエル以上ができる合体だけ
+    const useDbl = (t, rush) => { if (st.dbl > 0 && t >= DBL_T && !rush) st.dbl--; };   // 小さな合体は5倍をもらうだけで減らない。ラッシュだけのあいだも（5倍がかからないので）減らない。피버 세트 中は5倍がかかるので減る（減らさないと点数が2倍になった）（前は10回の半分以上が小さな合体で、2割はラッシュ中に何もなく消えていた）
     const mul = () => (st.dbl > 0 ? st.dblX || DBL : 1) * (st.fever > 0 ? st.feverX || FEVER_X : 1);   // フィーバーの倍率は出どころで ちがう（下の FEVER_*）
     let feverG = false;                             // ピーバー中（金色が出やすい）
     let stRef = null;   // goldRoll は st を作るときにも呼ばれるので、できてからの st を見る
@@ -477,7 +496,7 @@
     // wh＝盤の動き（矢印は上で動かない。idle：盤がゆっくり回って待つ／spin：盤が回って矢印の下で止まる／slot：スロット／show：止まって結果を見せている）。rot＝盤の角度
     // slot＝スロットの3つのリール（{ reels, t, applied, res, meter }）／quake＝箱がゆれている残り秒／calm＝ゲームオーバーにしない残り秒（ゆれ・スロットのあと）
     // スロットゲージ：mc＝前のスロットからの合体の数（SLOT_EVERY でスロット1回）、slotQ＝まだ回していないゲージのスロット
-    const fresh0 = () => ({ curG: goldRoll(), nextG: goldRoll(), spins: 0, rg: 0, rolls: 0, dm: 0, dm100: null, c5: 0, dbl: 0, fever: 0, rush: 0, rushAcc: 0, rushSnd: 0, rushFever: 0, feverX: 0, spq: [], fw: 0, combo: 0, comboT: 0, comboSum: 0, comboK: 0, refPend: false, catM: 0, goldT: 0, abs: null, absPend: 0, dblX: 0, gq: 0, jq: 0, spForce: 0, pq: null, slotSp: 0, slot: null, slotLast: null, rev: null, revUsed: false, quake: 0, blowC: 0, calm: 0, mc: 0, slotQ: 0, slots: 0, wh: { phase: 'idle', rot: 0, t: 0, z: 0, rz: 0, show: 0, pick: -1, tick: 0, slice: -1, act: null }, slotPend: null });
+    const fresh0 = () => ({ curG: goldRoll(), nextG: goldRoll(), spins: 0, rg: 0, rolls: 0, dm: 0, dm100: null, c5: 0, dbl: 0, fever: 0, rush: 0, rushAcc: 0, rushSnd: 0, rushFever: 0, feverX: 0, spq: [], fw: 0, combo: 0, comboT: 0, comboSum: 0, comboK: 0, refPend: false, catM: 0, pt: 0, hw: false, dn: 0, hd: 0, goldT: 0, abs: null, absPend: 0, dblX: 0, gq: 0, jq: 0, spForce: 0, pq: null, slotSp: 0, slot: null, slotLast: null, rev: null, revUsed: false, quake: 0, blowC: 0, calm: 0, mc: 0, slotQ: 0, slots: 0, wh: { phase: 'idle', rot: 0, t: 0, z: 0, rz: 0, show: 0, pick: -1, tick: 0, slice: -1, act: null }, slotPend: null });
     const st = stRef = { balls: [], fx: [], x: (L + Rw) / 2, curT: pick(), nextT: pick(), cool: 0, score: 0, over: false, overT: 0,
       parts: [], pops: [], maxTier: 0, flash: 0, shake: 0, acc: 0, freeze: -1, ...fresh0() };
     let id = 0;
@@ -496,7 +515,7 @@
     // 흔들림を待たせる：まん中の盤・スロット・復活が出ているあいだと、続けて回る分（ルーレット・スロット）が残っているあいだ。全部終わってから ゆれる（ラッシュ中は待たない）
     const qHold = () => showing() || ((st.slotQ > 0 || st.spins > 0) && !(st.rush > 0));
     function drop() {
-      if (st.over || st.cool > 0 || showing()) return;
+      if (st.over || st.cool > 0 || showing() || st.abs) return;   // st.abs：변신の吸いこみ中は落とせない（続けて落とすと吸いこみがのび続けて終わらなかった）
       if (st.rush > 0) {           // ラッシュ中：小さな生きものが横一列（RUSH_ROW 匹）でいっせいに落ちる
         for (let i = 0; i < RUSH_ROW; i++) { const t = rushPick(), r = RAD[t], nb = newBall(t, clamp(L + (Rw - L) * (i + 0.5) / RUSH_ROW, L + r, Rw - r), DROP_Y, 0, 30 * K); nb.rz = 1; st.balls.push(nb); }
         st.cool = 0.35; sfx('drop'); return;
@@ -504,7 +523,7 @@
       const r = RAD[st.curT];
       const nb = newBall(st.curT, clamp(st.x, L + r, Rw - r), DROP_Y, 0, 30 * K); nb.gold = st.curG; st.balls.push(nb);
       st.curT = st.nextT; st.curG = st.nextG; st.nextT = pick(); st.nextG = goldRoll(); if (st.gq > 0) { st.gq--; st.nextG = true; }   // 랜덤 변신 ×4：つぎの3つは金色
-      st.cool = 0.45; sfx('drop');
+      st.cool = 0.45; sfx('drop'); hardDrop();
       if (st.fever > 0) st.nextG = st.nextG || goldRoll();   // ピーバー中は、つぎも金色が出やすい
     }
     // 接触の解決（衝撃）。b が null なら壁・床（動かない）。n は a → b（または壁）の向き
@@ -523,6 +542,19 @@
       const jt = clamp(-vt / (3 * (ia + ib)), -MU * jn, MU * jn);
       a.vx -= jt * tx * ia; a.vy -= jt * ty * ia; a.w -= 2 * jt * ia / ra;
       if (b) { b.vx += jt * tx * ib; b.vy += jt * ty * ib; b.w -= 2 * jt * ib / rb; }
+    }
+    // 確認用（?demo=2）：人のようにねらう。24か所のそれぞれで、まっすぐ落としたときに最初に当たる相手と高さを見て、いちばん良い所を選ぶ
+    function aimX() {
+      const t = st.curT, r = RAD[t], B = live(); let best = -Infinity, bx = midX;
+      for (let i = 0; i <= 24; i++) {
+        const x = L + r + (Rw - L - 2 * r) * i / 24; let y = F - r, hit = null;
+        for (const b of B) { const dx = Math.abs(b.x - x), s = r + b.r; if (dx < s) { const yy = b.y - Math.sqrt(s * s - dx * dx); if (yy < y) { y = yy; hit = b; } } }
+        let v = (y - TOP) / (F - TOP) * 40 - (y - r < DANGER ? 200 : 0);
+        if (hit && !hit.rock) v += hit.t === t ? 100 : hit.t === t + 1 ? 8 : hit.t < t ? -6 * (t - hit.t) : 0;
+        if (B.some(b => b !== hit && !b.rock && b.t === t && Math.hypot(b.x - x, b.y - y) < r + b.r + 6)) v += 60;
+        if (v > best) { best = v; bx = x; }
+      }
+      return bx;
     }
     const edge = b => b.x - b.r <= L + 0.05 || b.x + b.r >= Rw - 0.05 || b.y + b.r >= F - 0.05;
     function step() {
@@ -607,7 +639,7 @@
         puff(x, y, tier); sfx('merge', tier + 1);
         crack(x, y, RAD[tier] * 2 + 3);
         if (tier === RAD.length - 1) {              // いちばん上の段同士は消えて大ボーナス
-          const p = Math.round((rushCut(f) ? rushPts(TOP_BONUS) : TOP_BONUS * Math.min(MUL_CAP, mul())) * (dopa && !f.rush ? comboHit() : 1)); st.comboSum += p; useDbl();
+          const p = Math.round((rushCut(f) ? rushPts(TOP_BONUS) : TOP_BONUS * Math.min(MUL_CAP, mul())) * (dopa && !f.rush ? comboHit() : 1)); st.comboSum += p; useDbl(NT, rushCut(f));
           st.score += p; st.flash = 0.5; bigPop(p);   // ほめ言葉の札は出さない（大きな「+N」だけ）
           continue;
         }
@@ -617,7 +649,7 @@
         nb.sq0 = 0.2; nb.sqT = 0; nb.sqA = Math.PI / 2;            // 出てくるときに、ぷるんと縦にゆれる
         st.balls.push(nb);
         const cx = dopa && !f.rush ? comboHit() : 1;   // ラッシュの合体は 콤보 に数えない
-        const gold = f.a.gold || f.b.gold, p = Math.round(rushCut(f) ? rushPts(PTS[t]) * cx : PTS[t] * Math.min(MUL_CAP, (gold ? GOLD_X : 1) * mul() * cx)); useDbl();   // 金色が入れば10倍、5倍タイム中は5倍。콤보の倍率もかけて、ぜんぶで MUL_CAP まで
+        const gold = f.a.gold || f.b.gold, p = Math.round(rushCut(f) ? rushPts(PTS[t]) * cx : PTS[t] * Math.min(MUL_CAP, (gold ? GOLD_X : 1) * mul() * cx)); useDbl(t, rushCut(f));   // 金色が入れば10倍、5倍タイム中は5倍。콤보の倍率もかけて、ぜんぶで MUL_CAP まで
         st.comboSum += p;
         if (gold) { sparkle(x, y, 14 + tier * 2); sfx('gold'); }
         st.score += p;                              // ふつうの合体では点数のポップは出さない
@@ -927,7 +959,7 @@
     function spReward(id, size, i, b = 0) {
       const fy = 0.22 + i * 0.16, big = size === 2, x = 1;   // 한 번 더 で長くはしない（ルーレットの回数だけ。助かりすぎていた）
       if (id === 'rush') { startRush((big ? 10 : 6) * x); textPop(u().rush, fy); }   // ラッシュだけ（大は長く）
-      else if (id === 'fever') { startSet((big ? SET_BIG : SET_T) * x, big ? FEVER_BIG : FEVER_MID); textPop(`${u().fever} ✨×${st.feverX}`, fy); }
+      else if (id === 'fever') { startSet((big ? SET_SP : SET_T) * x, big ? FEVER_BIG : FEVER_MID); textPop(`${u().fever} ✨×${st.feverX}`, fy); }
       else { goldify(big ? Infinity : 0.5); textPop(u().goldUp, fy); if (big) goldBig(); }   // 황금 변신：大 → 箱の中ぜんぶ（石ころも金の石に＋황금 타임）、ふつう → 大きい順に半分
       persist();
     }
@@ -1450,7 +1482,7 @@
       return seq;
     }
     function startRevive() {
-      st.revUsed = true; st.overT = 0;
+      st.revUsed = true; st.revAt = st.t; st.overT = 0;
       const cells = reviveCells(), o = { cells, rot: 0, pick: Math.random() * REV_CELLS | 0, done: false, show: 0 };
       o.win = cells[o.pick] !== 'x';
       spinTo(o, REV_CELLS, o.pick, 3); st.rev = o;
@@ -1505,7 +1537,7 @@
 
     function gameOver() {
       st.over = true; clearSave(); sfx('over'); st.fever = 0; st.rush = 0; feverG = false;
-      if (demo) console.log('DEMO_OVER ' + Math.round(st.t) + 's score ' + st.score + ' slots ' + st.slots + ' rolls ' + (st.rolls || 0) + ' merges ' + (st.dm || 0) + ' at100k ' + (st.dm100 || '-') + ' c5 ' + (st.c5 || 0));   // 確認用：自動プレイの1ゲームの長さとスロットの回数
+      if (demo) console.log('DEMO_OVER ' + Math.round(st.t) + 's score ' + st.score + ' slots ' + st.slots + ' rolls ' + (st.rolls || 0) + ' merges ' + (st.dm || 0) + ' at100k ' + (st.dm100 || '-') + ' c5 ' + (st.c5 || 0) + ' drops ' + (st.dn || 0) + ' rev ' + (st.revAt | 0));   // 確認用：自動プレイの1ゲームの長さとスロットの回数
       if (demo && opts.ff) { restart(); return; }       // 確認用（?merge=1&demo=1&ff=秒）：早送りのあいだは続けて何回も遊び、長さを測る
       const b = Math.max(cur.best, st.score); save('pf5-merge-best' + SFX, b);   // cur.best：「もう一度」で続けたときも、前の判までの最高とくらべる
       cur.best = b; cur.maxScore = Math.max(cur.maxScore || 0, st.score);
@@ -1691,7 +1723,7 @@
       if (st.over) return clearSave();
       const balls = st.balls.concat(st.fx.flatMap(f => f.done ? [] : [f.a, f.b]), st.abs ? st.abs.list.filter(o => !o.done).map(o => o.b) : []).map(b => [Math.round((b.x - L) * 10) / 10, Math.round((F - b.y) * 10) / 10, b.t, Math.round(b.a * 100) / 100, b.gold || b.gq != null ? 1 : 0, b.rock ? 1 + b.hits : 0, st.pq && st.pq.list.includes(b) ? 1 : 0]);
       save(SAVE, { v: 12, tst: TESTED || st.tst ? 1 : 0, rv: st.revUsed && !st.rev ? 1 : 0, w: Rw - L, balls, score: st.score, curT: st.curT, nextT: st.nextT, maxTier: st.maxTier,
-        curG: st.curG, nextG: st.nextG, spins: st.spins, rg: Math.round(st.rg * 10) / 10, rl: st.rolls || 0, dbl: st.dbl | 0, dx: st.dblX || 0, gq: st.gq || 0, spf: st.spForce || 0, cm: st.catM || 0, mc: st.mc, slotQ: st.slotQ, slotSp: st.slotSp,
+        curG: st.curG, nextG: st.nextG, spins: st.spins, rg: Math.round(st.rg * 10) / 10, rl: st.rolls || 0, tm: Math.round(st.pt * 10) / 10, hn: st.dn || 0, hd: st.hd || 0, dbl: st.dbl | 0, dx: st.dblX || 0, gq: st.gq || 0, spf: st.spForce || 0, cm: st.catM || 0, mc: st.mc, slotQ: st.slotQ, slotSp: st.slotSp,
         fever: Math.round(st.fever * 10) / 10, gt: Math.round((st.goldT || 0) * 10) / 10, rush: Math.round(st.rush * 10) / 10, rf: +st.rushFever || 0, fx: st.feverX || 0, sp: st.slotPend,
         cb: st.combo >= 2 && st.comboT > 0 ? [st.combo, Math.round(st.comboT * 100) / 100, st.comboSum] : null, ch: st.wh.chainI ? [st.wh.chainI - (st.wh.phase === 'spin' ? 1 : 0), Math.round((st.wh.chainT || 0) * 10) / 10, st.wh.chainPaid || 0] : null,
         qk: Math.round(st.quake * 10) / 10, bc: st.blowC || 0, wa: st.wh.phase === 'pickc' ? { id: 'wipe' } : (st.wh.phase === 'show' || st.wh.phase === 'back') && st.wh.act ? st.wh.act : null });   // 콤보・연속・ゆれ・出たのにまだかかっていないルーレットの結果も（? やEscで出ても切れない）   // 回っている途中・スロットの途中の1回も spins・slotQ に入っている（効果がかかるときに減らす）
@@ -1705,7 +1737,7 @@
         for (const [x, y, t, a, gd, rk, dm] of sv.balls) if (RAD[t]) { const r = RAD[t], b = newBall(t, clamp(L + x * kx, L + r, Rw - r), Math.max(TOP + r, F - y * kx), 0, 0); b.a = a || 0; b.age = 2; b.gold = !!gd; if (rk) { b.rock = true; b.hits = rk - 1; } st.balls.push(b); if (dm === 1) popL.push(b); }
         const sx = sv.v < 12 ? 10 : 1;   // 第11版までは点数が1/10（そろえる）
         Object.assign(st, { score: (sv.score | 0) * sx, curT: sv.curT | 0, nextT: sv.nextT | 0, maxTier: sv.maxTier | 0, cool: 0.3,
-          curG: !!sv.curG, nextG: !!sv.nextG, spins: sv.spins | 0, rolls: sv.rl | 0, rg: Math.max(0, +sv.rg || 0), dbl: +sv.dbl || 0, dblX: +sv.dx || 0, gq: sv.gq | 0, spForce: sv.spf | 0, catM: sv.cm | 0,
+          curG: !!sv.curG, nextG: !!sv.nextG, spins: sv.spins | 0, rolls: sv.rl | 0, pt: +sv.tm || 0, hw: sv.tm >= HARD_AT, dn: sv.hn | 0, hd: sv.tm ? sv.hd | 0 : 0, rg: Math.max(0, +sv.rg || 0), dbl: +sv.dbl || 0, dblX: +sv.dx || 0, gq: sv.gq | 0, spForce: sv.spf | 0, catM: sv.cm | 0,
           mc: clamp(sv.mc | 0, 0, SLOT_EVERY - 1), slotQ: sv.slotQ | 0, slotSp: Math.min(sv.slotSp | 0, sv.slotQ | 0), revUsed: !!sv.rv, tst: !!sv.tst,
           rush: +sv.rush || 0, rushFever: sv.rf ? (sv.rf > 1 ? +sv.rf : FEVER_BIG) : 0, feverX: +sv.fx || FEVER_X, slotPend: sv.sp || null });
         if (sv.gt > 0) st.goldT = +sv.gt;
@@ -1739,6 +1771,7 @@
       },
       update(dt) {
         st.t = (st.t || 0) + dt;
+        if (st.pt > 0 && !st.over) { st.pt += dt; if (st.pt >= HARD_AT && !st.hw && !showing()) { st.hw = true; banner(u().hardNow, '#d9d2c6'); sfx('stone'); } }   // 石ころが降りはじめる知らせ（盤・スロットが閉じてから1回だけ）
         for (const p of pets) petStep(p, dt);
         petFxStep(dt);
         if (st.freeze > 0) { st.freeze -= dt; if (st.freeze <= 0) st.freeze = 0; }
@@ -1751,7 +1784,8 @@
           if (ptr.on || ptr.hover) st.x = ptr.x;
           const r = RAD[st.curT]; st.x = clamp(st.x, L + r, Rw - r);
           st.cool = Math.max(0, st.cool - dt);
-          if (demo && st.cool <= 0) { st.x = rnd(L + 10, Rw - 10); drop(); st.cool = 0.75; }
+          if (demo === 3) { if ((st.dmx = (st.dmx || 0) - dt) <= 0) { st.dmx = rnd(0.5, 3); st.x = aimX(); } drop(); }   // demo=3：スペースの連打（毎フレーム押す。横はときどき動かす）
+          else if (demo && st.cool <= 0) { st.x = demo === 2 ? aimX() + rnd(-3, 3) : rnd(L + 10, Rw - 10); drop(); st.cool = demo === 2 ? rnd(0.8, 1.2) : 0.75; }   // demo=1：でたらめ、demo=2：人のように同じ種類をねらう
           // 固定の刻みで物理を進める（フレームの長さに左右されず、なめらか）
           st.acc = Math.min(st.acc + dt, 0.05);
           while (st.acc >= H) { step(); st.acc -= H; }
@@ -1898,6 +1932,14 @@
         g.font = `800 8px "Segoe UI", "Yu Gothic UI", "Malgun Gothic", sans-serif`; g.fillStyle = '#754c60'; g.textAlign = 'center'; g.textBaseline = 'top';
         g.fillText(lang === 'ja' ? 'つぎ' : '다음', nx + nw / 2, ny + 1);
         drawFood({ x: nx + nw / 2, y: ny + 10 + nw / 2, t: st.nextT, r: RAD[st.nextT], a: 0, gold: st.nextG, id: 9 }, now);
+        if (dopa) {   // 箱のいちばん下：石ころが降りはじめるまでの時間 → 始まったら、つぎの石ころまで あと何回か
+          const on = st.pt >= HARD_AT, left = Math.max(0, Math.ceil(HARD_AT - st.pt)), n = on ? hardLeft() : 0;
+          const txt = on ? (lang === 'ja' ? `あと${n}回` : `${n}번 뒤`) : `${left / 60 | 0}:${String(left % 60).padStart(2, '0')}`;
+          g.font = '800 7px "Segoe UI", "Yu Gothic UI", "Malgun Gothic", sans-serif'; g.textAlign = 'left'; g.textBaseline = 'middle';
+          const w = 9 + g.measureText(txt).width, x0 = nx + nw / 2 - w / 2;
+          R(nx, ny + nw + 1, nw, 9, on ? '#e0b8a8' : '#e6d6b0'); icon('rock', x0, ny + nw + 1.5, 8);
+          g.fillStyle = on ? '#a3341a' : '#754c60'; g.fillText(txt, x0 + 9, ny + nw + 6);
+        }
         // 効果の札（つぎの箱の下）：点数5倍の残り秒・おなじ子の残り
         const tags = [];
         if (st.rush > 0 && !(st.fever > 0)) tags.push([`${u().rushTag} ${Math.ceil(st.rush)}${lang === 'ja' ? '秒' : '초'}`, '#ffc8a0']);

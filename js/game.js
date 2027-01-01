@@ -216,15 +216,11 @@
   // スマホのボタン：指が触れた瞬間に動かす（click は、もう1本の指で動いているあいだ出ないことがあるので、pointerdown で）。キーボードの Enter などの click も受ける
   function touchBtn(el, fn) {
     let at = 0;
+    el.addEventListener('touchstart', e => e.preventDefault(), { passive: false });   // 同じタップの click を出さない
     el.addEventListener('pointerdown', e => { e.preventDefault(); at = performance.now(); el.classList.add('on'); fn(); });
     for (const t of ['pointerup', 'pointercancel', 'pointerleave']) el.addEventListener(t, () => el.classList.remove('on'));
     el.addEventListener('click', () => { if (performance.now() - at > 600) fn(); });
   }
-  touchBtn($('#abtn'), () => {
-    if (!started) return start();
-    if (UI.isPanelOpen()) return closePanel();
-    if (!modal()) primary();
-  });
   touchBtn($('#dashbtn'), () => { if (!modal()) dash(); });
   $('#panel .close').addEventListener('click', closePanel);
   $('#mapov .close').addEventListener('click', () => UI.closeMap());
@@ -404,7 +400,7 @@
   function launch(l, extra = {}) {
     keys.clear();
     G.open(l.game, {
-      lang, onLang: toggleLang, mode: Q.get('mode'), layout: Q.get('mlayout'), demo: Q.get('demo') === '1', ff: +Q.get('ff') || 0, mfx: Q.has('mfx'), near: Q.has('mnear'), overSoon: Q.has('mover'), roul: Q.has('roul') ? +Q.get('roul') || 1 : 0, slot: Q.has('slot'), revive: Q.has('revive') ? Q.get('revive') || 'rnd' : null, gold: Q.has('gold'), rpick: Q.get('rpick'), peek: Q.has('peek'), reels: Q.has('reels') ? Q.get('reels').split(',').map(v => Math.max(0, Math.min(7, v | 0))) : null, ...extra,
+      lang, onLang: toggleLang, mode: Q.get('mode'), layout: Q.get('mlayout'), demo: +Q.get('demo') || 0, ff: +Q.get('ff') || 0, mfx: Q.has('mfx'), near: Q.has('mnear'), overSoon: Q.has('mover'), roul: Q.has('roul') ? +Q.get('roul') || 1 : 0, slot: Q.has('slot'), revive: Q.has('revive') ? Q.get('revive') || 'rnd' : null, gold: Q.has('gold'), rpick: Q.get('rpick'), peek: Q.has('peek'), reels: Q.has('reels') ? Q.get('reels').split(',').map(v => Math.max(0, Math.min(7, v | 0))) : null, ...extra,
       onClose(r) {
         markVisited(l.id);
         if (r.details) openPanel(l.id);
@@ -955,8 +951,8 @@
 
     const n = started && !modal() ? nearest() : null;
     if (n) {
-      const key = isTouch ? 'Ⓐ' : 'Space';
-      label(n.raw ? (isTouch ? n.label.replace('Space', 'Ⓐ') : n.label) : `${n.label} · ${key}`, sx(cat.x), sy(cat.y - 18) - 8 + Math.round(Math.sin(t / 250) * 2), { size: 14, bg: '#fffdf5', color: '#2a2240', border: '#ff7a59', tail: true });
+      const tap = lang === 'ja' ? 'タッチ' : '터치', key = isTouch ? tap : 'Space';   // スマホは画面のどこでもタップで調べる
+      label(n.raw ? (isTouch ? n.label.replace('Space', tap) : n.label) : `${n.label} · ${key}`, sx(cat.x), sy(cat.y - 18) - 8 + Math.round(Math.sin(t / 250) * 2), { size: 14, bg: '#fffdf5', color: '#2a2240', border: '#ff7a59', tail: true });
     }
 
     if (auto && !modal()) label(u().autoHint, cw / 2, ch - 14, { size: 12, bg: 'rgba(117,76,96,0.9)', color: '#fff8e6' });
